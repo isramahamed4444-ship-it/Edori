@@ -1,0 +1,128 @@
+// Edori Database Schema
+// Uses SQLite for local development, PostgreSQL-compatible for production
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id              String        @id @default(uuid())
+  phone           String        @unique
+  name            String?
+  email           String?
+  role            String        @default("CUSTOMER") // CUSTOMER, ADMIN, SUPER_ADMIN
+  status          String        @default("ACTIVE")   // ACTIVE, SUSPENDED, PENDING_VERIFICATION
+  passwordHash    String?       // Only for admin accounts
+  preferredLang   String        @default("so")
+  lastLoginAt     DateTime?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  transactions    Transaction[]
+  auditEvents     AuditEvent[]
+  supportCases    SupportCase[]
+  otpCodes        OtpCode[]
+  refreshTokens   RefreshToken[]
+}
+
+model OtpCode {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  code      String
+  purpose   String   @default("LOGIN") // LOGIN, REGISTRATION, TRANSACTION
+  expiresAt DateTime
+  used      Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+model RefreshToken {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  token     String   @unique
+  expiresAt DateTime
+  revoked   Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+model Transaction {
+  id                String       @id @default(uuid())
+  idempotencyKey    String       @unique
+  userId            String
+  user              User         @relation(fields: [userId], references: [id])
+  sourceWallet      String       // ZAAD, EDAHAB
+  destinationWallet String       // ZAAD, EDAHAB
+  sourcePhone       String
+  destinationPhone  String
+  sourceAmount      Int          // Minor units (cents)
+  destinationAmount Int          // Minor units (cents)
+  feeAmount         Int          // Minor units (cents)
+  exchangeRate      Int          // Rate × 10000 for precision
+  status            String       @default("CREATED")
+  quoteExpiresAt    DateTime?
+  completedAt       DateTime?
+  failureReason     String?
+  providerRef       String?
+  isDemo            Boolean      @default(true)
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+
+  auditEvents       AuditEvent[]
+}
+
+model ExchangeRate {
+  id             String   @id @default(uuid())
+  sourceWallet   String   // ZAAD, EDAHAB
+  destWallet     String   // ZAAD, EDAHAB
+  rate           Int      // Rate × 10000 (e.g., 10000 = 1.0000)
+  feePercent     Int      // Fee in basis points (e.g., 150 = 1.50%)
+  flatFee        Int      // Flat fee in minor units
+  minAmount      Int      // Min transaction in minor units
+  maxAmount      Int      // Max transaction in minor units
+  isActive       Boolean  @default(true)
+  updatedBy      String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+model AuditEvent {
+  id            String       @id @default(uuid())
+  action        String
+  entityType    String
+  entityId      String
+  userId        String?
+  user          User?        @relation(fields: [userId], references: [id])
+  transactionId String?
+  transaction   Transaction? @relation(fields: [transactionId], references: [id])
+  metadata      String?      // JSON string (SQLite doesn't support Json type)
+  ipAddress     String?
+  createdAt     DateTime     @default(now())
+}
+
+model SupportCase {
+  id          String   @id @default(uuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id])
+  subject     String
+  description String
+  status      String   @default("OPEN") // OPEN, IN_PROGRESS, RESOLVED, CLOSED
+  priority    String   @default("MEDIUM") // LOW, MEDIUM, HIGH, URGENT
+  adminNotes  String?
+  resolvedBy  String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model AdminConfig {
+  id        String   @id @default(uuid())
+  key       String   @unique
+  value     String   // JSON string
+  updatedBy String?
+  updatedAt DateTime @updatedAt
+}

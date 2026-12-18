@@ -1,0 +1,15 @@
+{
+  "name": "edori-platform",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Edori — Somaliland Mobile Money Exchange Platform (Zaad ↔ eDahab)",
+  "workspaces": [
+    "apps/*"
+  ],
+  "scripts": {
+    "start:api": "cd apps/api && npm run start:dev",
+    "start:admin": "cd apps/admin && npm run dev",
+    "test:api": "cd apps/api && npm test",
+    "build:admin": "cd apps/admin && npm run build"
+  }
+}
